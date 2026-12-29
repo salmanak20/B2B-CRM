@@ -14,6 +14,7 @@ Found on 29 December 2026. "Fixed" means fixed in code and tested in a local cop
 | BUG-08 | Dashboard stays empty until all seven reports have loaded | Medium | The page waited for the slowest request | Each card appears as it loads (`dashboard.js`) | Seen in the installed app. New test |
 | BUG-09 | "Set up sign-in" and "Edit user" buttons touch | Low | Missing button group | Added spacing (`workspace_users.js`) | Seen in the installed app. New test |
 | BUG-10 | A stage with one deal says "1 opportunities" | Low | Fixed plural | Correct wording (`pipeline.js`) | Seen locally. Covered by the dragging test |
+| BUG-11 | Every screen is blank except for "Loading CRM Pro…" until the server answers | Medium | Nothing was drawn before two server requests finished, one after the other | The menu and page frame are drawn at once, and the text is gone (`app.js`, `auth.js`, `app.css`, the page files) | Seen in the installed app and reported by Salman. Three new tests |
 
 ## Not in the app's screens
 | ID | Issue | Severity | Status |

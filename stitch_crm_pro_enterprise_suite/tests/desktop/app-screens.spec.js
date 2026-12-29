@@ -113,3 +113,39 @@ test('the Windows window leaves drag and drop to the page',()=>{
   const config=JSON.parse(readFileSync(new URL('../../src-tauri/tauri.conf.json',import.meta.url),'utf8'));
   expect(config.app.windows.map(window=>window.dragDropEnabled)).toEqual([false]);
 });
+
+test('the menu and page frame show at once while the server is still answering',async({page})=>{
+  await productionApi(page,{role:'admin',signedIn:true,overrides:{'GET /leads':page1([])}});
+  let answer;const held=new Promise(resolve=>{answer=resolve;});
+  await page.route(`${API}/auth/me`,async route=>{await held;await route.fallback();});
+  await page.goto('/leads.html');
+  const nav=page.getByRole('navigation',{name:'Primary navigation'});
+  await expect(nav.locator('[aria-current=page]')).toHaveText('Leads');
+  await expect(page.getByText('Loading CRM Pro')).toHaveCount(0);
+  // Admin entries wait for the server on the first screen.
+  await expect(nav.getByText('User Management')).toHaveCount(0);
+  answer();
+  await expect(nav.getByText('User Management')).toBeVisible();
+  await expect(page.locator('[data-user-name]')).toHaveText('Test Person');
+  await expect(page.getByText('No leads found')).toBeVisible();
+  // The next screen keeps the same menu without waiting, and no personal details are stored for it.
+  expect(await page.evaluate(()=>Object.values(sessionStorage).join(' '))).not.toMatch(/Test Person|person@example/);
+  await page.route(`${API}/auth/me`,()=>{});
+  await page.goto('/leads.html');
+  await expect(nav.getByText('User Management')).toBeVisible();
+  await expect(page.locator('[data-workspace-name]')).toHaveText('Live Workspace');
+});
+
+test('an unreachable server leaves the menu in place and says what is wrong',async({page})=>{
+  await open(page,'/leads.html',{},{blocked:['/auth/me']});
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Unable to reach the server');
+  await expect(page.getByRole('link',{name:'Contacts'})).toBeVisible();
+});
+
+test('the remembered menu is dropped on sign-out',async({page})=>{
+  await open(page,'/leads.html',{'GET /leads':page1([]),'POST /auth/logout':[200,{}]});
+  await expect(page.getByText('User Management')).toBeVisible();
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
+  expect(await page.evaluate(()=>sessionStorage.getItem('crm_frame'))).toBeNull();
+});

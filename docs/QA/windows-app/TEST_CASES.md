@@ -49,4 +49,5 @@
 | NET-2 | Save fails | L | Typed text kept, message shown | Pass |
 | UI-1 | Four window sizes, 10 screens | L | No overflow; tables broke letter by letter at 900x640 | Fail, fixed (BUG-06) |
 | UI-2 | Tab key from the top of the page | L | Landed on an invisible button | Fail, fixed (BUG-05) |
+| UI-3 | Open a screen while the server is slow | I | Blank with "Loading CRM Pro…" | Fail, fixed (BUG-11) |
 | FILE-1 | Attachments | L | Storage not configured | Blocked |

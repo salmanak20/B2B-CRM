@@ -3,7 +3,7 @@
 29 December 2026. Tested build: installer from commit 855adcc (PR 5), confirmed by behaviour: User Management works and Subscription is hidden, which no earlier build did.
 
 ## Result
-The installed app starts, signs in and opens every screen on the live server. Notifications, search and the audit log still fail there, because the server fix (PR 7) is not live. Ten defects were found in the app and fixed in code. The fixes are **not in the installed app** until a new installer is built and installed. Nothing has been deployed.
+The installed app starts, signs in and opens every screen on the live server. Notifications, search and the audit log still fail there, because the server fix (PR 7) is not live. Eleven defects were found in the app and fixed in code. The fixes are **not in the installed app** until a new installer is built and installed. Nothing has been deployed.
 
 **Status: usable for viewing. Not ready for wider release** until the server update is live and the new build has been retested on Windows.
 
@@ -70,7 +70,7 @@ Viewers and representatives can open the Team page by its address, although it i
 | Suite | Found | Passed | Failed | Skipped |
 |---|---|---|---|---|
 | Backend, PR 4 + PR 7 | 150 | 150 | 0 | 0 |
-| Desktop app (14 new) | 27 | 27 | 0 | 0 |
+| Desktop app (17 new) | 30 | 30 | 0 | 0 |
 | Browser suite, desktop and phone Chromium | 120 | 118 | 0 | 2, both limited to desktop Chromium |
 
 Firefox and WebKit were not run here because those browsers are not installed. † The web version passed in Firefox and WebKit.
