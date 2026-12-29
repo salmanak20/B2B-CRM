@@ -1,13 +1,15 @@
 import {initApp} from './app.js';
 import {apiGet,apiPost,apiPut,apiDelete} from './api.js';
-import {isAdmin,getRoleDisplayName} from './rbac.js';
+import {isAdmin,isSingleWorkspace,getRoleDisplayName} from './rbac.js';
+import {startWorkspaceUsers} from './workspace_users.js';
 import {esc,heading,button,field,modal,table,empty,showError,toast,badge,date} from './ui.js';
 async function start(){
   const user=await initApp('User Management');if(!user)return;
   const main=document.querySelector('main');
   if(!isAdmin()){showError(main,new Error('Owner or administrator access is required.'));return;}
+  if(isSingleWorkspace()){await startWorkspaceUsers(main);return;}
   async function load(){try{
-    const [team,invitations,logs]=await Promise.all([apiGet('/team/members'),apiGet('/team/invitations'),apiGet('/audit-logs/',{limit:100})]);
+    const [team,invitations,logs]=await Promise.all([apiGet('/team/members'),apiGet('/team/invitations'),apiGet('/audit-logs',{limit:100})]);
     const roles=team.roles.map(role=>[role,getRoleDisplayName(role)]);
     main.innerHTML=heading('Team Management','Manage access to this organization. Roles in other organizations remain independent.',button('Invite Employee','create',true))+
       `<section class="card">${table(['Name','Email','Organization role','Status','Actions'],team.members.map(m=>`<tr><td>${esc(m.name)}${m.is_self?' (you)':''}</td><td>${esc(m.email)}</td><td>${esc(getRoleDisplayName(m.role))}</td><td>${badge(m.is_active?'active':'inactive')}</td><td>${m.can_manage?`<button data-member-edit="${m.user_id}">Change access</button> <button data-member-remove="${m.user_id}">Remove</button>`:'Owner-controlled'}</td></tr>`))}</section>`+

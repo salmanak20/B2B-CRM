@@ -6,7 +6,7 @@ import {test,expect} from '@playwright/test';
 const API='https://b2-b-crm.vercel.app/api/v1';
 const userWithRole=role=>({id:1,name:'Test Person',email:'person@example.com',role:{id:1,name:role,description:null},is_active:true,created_at:'2026-01-01T00:00:00Z',preferences:{},auth_linked:true});
 
-async function productionApi(page,{role='sales_rep',signedIn=false,overrides={}}={}){
+async function productionApi(page,{role='sales_rep',signedIn=false,overrides={},blocked=[]}={}){
   const state={signedIn,calls:[]},user=userWithRole(role);
   await page.route(`${API}/**`,async route=>{
     const request=route.request(),path=new URL(request.url()).pathname.replace('/api/v1',''),key=`${request.method()} ${path}`;
@@ -14,6 +14,8 @@ async function productionApi(page,{role='sales_rep',signedIn=false,overrides={}}
     const reply=(status,json)=>route.fulfill({status,headers,json});
     if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
     state.calls.push(key);
+    // The host answers /path/ with a redirect that has no CORS headers, which the browser blocks.
+    if(path.endsWith('/')||blocked.includes(path))return route.abort();
     if(overrides[key])return reply(...overrides[key]);
     if(key==='GET /auth/config')return reply(200,{provider:'supabase',recovery_available:true,session_hours:8,remember_days:30,sso_available:false});
     if(key==='POST /auth/login'){
@@ -23,7 +25,13 @@ async function productionApi(page,{role='sales_rep',signedIn=false,overrides={}}
     }
     if(key==='GET /auth/me')return state.signedIn?reply(200,user):reply(401,{detail:'Not authenticated'});
     if(key==='GET /workspace')return reply(200,{name:'Live Workspace',currency:'USD',timezone:'UTC'});
-    if(key==='GET /notifications/')return reply(200,[]);
+    if(state.signedIn&&role==='admin'){
+      if(key==='GET /roles')return reply(200,[{id:1,name:'admin'},{id:3,name:'sales_rep'}]);
+      if(key==='GET /users')return reply(200,[user]);
+      if(key==='GET /audit-logs')return reply(200,[]);
+      if(key==='POST /users'){state.invited=request.postDataJSON();return reply(200,{...user,id:2});}
+    }
+    if(key==='GET /notifications')return reply(200,[]);
     return reply(404,{detail:'Not Found'});
   });
   return state;
@@ -76,4 +84,40 @@ test('Super Admin sign-in explains that the production API does not offer it',as
   await page.getByLabel('Password').fill('correct-password');
   await page.getByRole('button',{name:'Continue securely'}).click();
   await expect(page.locator('#admin-login-error')).toContainText('not available on this server');
+});
+
+test('User Management lists and invites people through the production API',async({page})=>{
+  const api=await productionApi(page,{role:'admin',signedIn:true});
+  await page.goto('/users.html');
+  await expect(page.getByRole('cell',{name:'person@example.com'})).toBeVisible();
+  await page.getByRole('button',{name:'Invite User'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Full Name').fill('New Person');
+  await dialog.getByLabel('Email').fill('new@example.com');
+  await dialog.getByRole('button',{name:'Send Invitation'}).click();
+  await expect.poll(()=>api.invited).toMatchObject({name:'New Person',email:'new@example.com',role_id:3});
+  expect(api.calls.filter(call=>call.includes('/team/'))).toEqual([]);
+});
+
+test('Subscription is hidden and explained when the production API has no plans',async({page})=>{
+  const api=await productionApi(page,{role:'admin',signedIn:true});
+  await page.goto('/subscription.html');
+  await expect(page.getByText('does not use subscription plans')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Subscription'})).toHaveCount(0);
+  expect(api.calls.filter(call=>/subscription|organizations/.test(call))).toEqual([]);
+});
+
+test('accounts stay manageable while notifications and the audit log are unreachable',async({page})=>{
+  await productionApi(page,{role:'admin',signedIn:true,blocked:['/notifications','/audit-logs']});
+  await page.goto('/users.html');
+  await expect(page.getByRole('cell',{name:'person@example.com'})).toBeVisible();
+  await expect(page.getByText('Audit log unavailable')).toBeVisible();
+  await expect(page.locator('.desktop-connection-status')).not.toHaveClass(/visible/);
+});
+for(const path of ['/notifications','/search'])test(`${path} is requested without a trailing slash`,async({page})=>{
+  const api=await productionApi(page,{role:'admin',signedIn:true,overrides:{'GET /search':[200,{}]}});
+  await page.goto('/notifications.html');
+  if(path==='/search')await page.getByRole('searchbox').fill('acme');
+  await expect.poll(()=>api.calls).toContain('GET '+path);
+  await expect(page.locator('.desktop-connection-status')).not.toHaveClass(/visible/);
 });

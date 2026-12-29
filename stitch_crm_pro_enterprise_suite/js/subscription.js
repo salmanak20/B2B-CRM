@@ -1,11 +1,13 @@
 import {initApp} from './app.js';
 import {apiGet,apiPost} from './api.js';
 import {openExternal} from './config.js';
+import {isSingleWorkspace} from './rbac.js';
 import {esc,heading,table,showError,date,field,modal,toast} from './ui.js';
 import {usageTable,trendsTable} from './usage_ui.js';
 async function start(){
   const user=await initApp('Subscription');if(!user)return;
   const root=document.getElementById('main-content');
+  if(isSingleWorkspace()){root.innerHTML=heading('Subscription','Plan, seat usage and workspace features.')+'<div class="card card-body"><p>This workspace does not use subscription plans or usage limits.</p></div>';return;}
   try{
     const [current,plans]=await Promise.all([apiGet('/subscription'),apiGet('/subscription/plans')]);
     const s=current.subscription,seats=current.seats;
