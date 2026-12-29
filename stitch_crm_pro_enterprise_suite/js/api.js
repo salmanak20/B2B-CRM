@@ -16,7 +16,8 @@ export async function apiFetch(endpoint,options={}){
     const detail=data?.detail;
     const message=Array.isArray(detail)?detail.map(e=>`${e.loc?.slice(1).join('.')||'Field'}: ${e.msg}`).join('; '):typeof detail==='string'?detail:response.status>=500?'The service is temporarily unavailable. Please try again.':`Request failed (${response.status}).`;
     if(redirectExpiredSession&&response.status===401&&!location.pathname.includes('login')&&!location.pathname.includes('crm_pro_enterprise')){
-      location.assign('/login?expired=1');
+      // "Please sign in" means there was no session at all, so nothing expired.
+      location.assign(detail==='Please sign in'?'/login':'/login?expired=1');
     }
     throw new ApiError(message,response.status,data);
   }

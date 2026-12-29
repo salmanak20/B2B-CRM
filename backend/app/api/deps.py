@@ -35,10 +35,13 @@ def get_current_user(db: SessionDep, token: TokenDep, request: Request) -> User:
         raise HTTPException(401, "Please sign in")
     try:
         payload = jwt.decode(
-            token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
+            token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM],
+            options={"require": ["exp", "sub"]},
         )
         token_data = TokenPayload(**payload)
         user_id = int(token_data.sub)
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(401, "Session expired. Please sign in again.")
     except (jwt.PyJWTError, ValidationError, ValueError, TypeError):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

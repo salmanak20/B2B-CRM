@@ -60,6 +60,8 @@ Install runtime packages with `pip install -r backend/requirements.txt`; develop
    .\.venv\Scripts\python.exe -m app.db.bootstrap_admin --email salmanyousafzai736@gmail.com --invite
    ```
 
+   If email delivery is not configured yet, use `--create` instead of `--invite`. It prompts for a password and creates a confirmed Supabase login without sending email.
+
    The second command sends the requested account invitation through Supabase and creates/links its administrator CRM profile. The user chooses their password through the emailed link. Do not run it with local legacy auth selected. For an existing verified Supabase identity, use `--auth-user-id UUID` instead of `--invite`; the tool checks its email and verification state.
 5. After signing in, use User Management to invite real colleagues. Existing legacy CRM profiles can use **Set up sign-in**, preserving their profile IDs, roles and customer ownership. If the email already has a verified Auth account, supply that Auth UUID through this form. Do not delete and recreate legacy users.
 

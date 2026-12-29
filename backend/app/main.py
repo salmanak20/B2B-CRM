@@ -50,10 +50,15 @@ if settings.ENVIRONMENT == "production":
 else:
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)-5.5s [%(name)s] %(message)s")
 
+if settings.AUTH_PROVIDER == "legacy" and not settings.database_is_local:
+    logging.getLogger(__name__).warning(
+        "AUTH_PROVIDER is 'legacy' but DATABASE_URL is not local. Accounts whose passwords live in "
+        "Supabase Auth cannot sign in here. Set AUTH_PROVIDER=supabase with its keys, or use a local database.")
+
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(dict.fromkeys([*settings.CORS_ORIGINS, *settings.DESKTOP_APP_ORIGINS])),
+    allow_origins=settings.trusted_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
@@ -64,8 +69,7 @@ app.add_middleware(
 async def add_security_headers(request: Request, call_next):
     origin=request.headers.get("origin")
     if request.method not in {"GET","HEAD","OPTIONS"}:
-        allowed=set(settings.CORS_ORIGINS)|set(settings.DESKTOP_APP_ORIGINS)|{settings.FRONTEND_URL.rstrip('/')}
-        if origin and origin.rstrip('/') not in allowed:
+        if origin and origin.rstrip('/') not in settings.trusted_origins:
             return JSONResponse({"detail":"Request origin is not permitted"},status_code=403)
         if request.cookies.get(settings.SESSION_COOKIE_NAME) and not origin and settings.ENVIRONMENT=="production":
             return JSONResponse({"detail":"Origin header is required"},status_code=403)

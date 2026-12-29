@@ -1,6 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import model_validator
 from pathlib import Path
+from urllib.parse import urlparse
 
 class Settings(BaseSettings):
     APP_NAME: str = "B2B CRM API"
@@ -52,6 +53,26 @@ class Settings(BaseSettings):
             self.ALLOW_SELF_REGISTRATION = False
         return self
     
+    @property
+    def trusted_origins(self) -> list[str]:
+        """Exact origins allowed to call the API with cookies.
+
+        Vite prints http://127.0.0.1:5173 while settings usually say localhost, so in
+        development both spellings of an already trusted loopback origin are accepted.
+        """
+        origins = [o.rstrip("/") for o in [*self.CORS_ORIGINS, self.FRONTEND_URL]]
+        if self.ENVIRONMENT != "production":
+            for origin in list(origins):
+                if origin.startswith("http://localhost:"):
+                    origins.append(origin.replace("//localhost:", "//127.0.0.1:", 1))
+                elif origin.startswith("http://127.0.0.1:"):
+                    origins.append(origin.replace("//127.0.0.1:", "//localhost:", 1))
+        return list(dict.fromkeys([*origins, *self.DESKTOP_APP_ORIGINS]))
+
+    @property
+    def database_is_local(self) -> bool:
+        return self.DATABASE_URL.startswith("sqlite") or urlparse(self.DATABASE_URL).hostname in {"localhost", "127.0.0.1", "::1"}
+
     model_config = SettingsConfigDict(
         env_file=str(Path(__file__).resolve().parents[2]/".env"),
         env_file_encoding="utf-8",

@@ -1,14 +1,16 @@
 from datetime import timedelta
 from urllib.parse import quote
+import logging
+from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, EmailStr, field_validator
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, EmailStr, TypeAdapter, ValidationError, field_validator
 from sqlalchemy import select, delete
 from app.api.deps import SessionDep, CurrentActiveUser
 from app.core.config import settings
 from app.core.cookies import session_cookie_samesite, session_cookie_secure
-from app.core.security import verify_password, create_access_token
-from app.core.provider import auth_request
+from app.core.security import hash_password, verify_password, create_access_token
+from app.core.provider import ProviderError, auth_request
 from app.core.sessions import create_session, current_session, session_key, decrypt, revoke_user_sessions
 from app.core.rate_limit import limit_auth
 from app.crud.user import get_user_by_email, create_user
@@ -16,10 +18,11 @@ from app.crud.audit_log import log_event
 from app.models.role import Role
 from app.models.user import User
 from app.models.session import AuthSession
-from app.schemas.auth import UserRegister
+from app.schemas.auth import UserLogin, UserRegister
 from app.schemas.user import UserResponse
 
 router=APIRouter(prefix="/auth",tags=["auth"])
+INACTIVE_ACCOUNT="This account has been deactivated. Contact your administrator."
 
 class EmailRequest(BaseModel):
     email: EmailStr
@@ -33,12 +36,63 @@ class PasswordChange(BaseModel):
     current_password: str | None = None
     _validate_password = field_validator("password")(UserRegister.secure_password.__func__)
 
+# Compared when no account matches, so response time does not reveal which emails exist.
+UNKNOWN_USER_HASH = hash_password("no-account-has-this-password")
+LOGIN_REQUEST_BODY = {"requestBody": {"required": True, "content": {
+    "application/json": {"schema": {"type": "object", "required": ["email", "password"], "properties": {
+        "email": {"type": "string", "format": "email"}, "password": {"type": "string", "format": "password"}}}},
+    "application/x-www-form-urlencoded": {"schema": {"type": "object", "required": ["username", "password"], "properties": {
+        "username": {"type": "string", "format": "email"}, "password": {"type": "string", "format": "password"}}}}}}}
+
+async def login_credentials(request: Request) -> UserLogin:
+    """Accept JSON {email, password} and the OAuth2 form {username, password} used by existing clients."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() == "application/json":
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            raise RequestValidationError([{"loc": ("body",), "msg": "Send a JSON object with email and password", "type": "value_error"}])
+        email, password = body.get("email"), body.get("password")
+    else:
+        form = await request.form()
+        email, password = form.get("username") or form.get("email"), form.get("password")
+    errors = []
+    email = email.strip() if isinstance(email, str) else ""
+    if not email:
+        errors.append({"loc": ("body", "email"), "msg": "Enter your email address", "type": "missing"})
+    else:
+        try:
+            email = TypeAdapter(EmailStr).validate_python(email).lower()
+        except ValidationError:
+            errors.append({"loc": ("body", "email"), "msg": "Enter a valid email address", "type": "value_error"})
+    if not isinstance(password, str) or not password:
+        errors.append({"loc": ("body", "password"), "msg": "Enter your password", "type": "missing"})
+    if errors:
+        raise RequestValidationError(errors)
+    return UserLogin(email=email, password=password)
+
+def provider_login(credentials: UserLogin):
+    """Password check at Supabase, with failures the person can act on."""
+    try:
+        return auth_request("POST","/token?grant_type=password",{"email":credentials.email,"password":credentials.password})
+    except ProviderError as error:
+        if error.provider_code == "email_not_confirmed":
+            raise HTTPException(401,"Confirm your email address using the link in your invitation, then sign in.")
+        if error.provider_status in {401,403}:
+            # Wrong passwords are 400s. This means Supabase refused the server's own API key.
+            logging.getLogger(__name__).error("Supabase rejected the configured publishable key (HTTP %s)", error.provider_status)
+            raise HTTPException(503,"Sign-in is not configured correctly. Contact your administrator.")
+        raise HTTPException(401,"Incorrect email or password")
+
 def linked_user(db, identity):
     if not identity.get("id"):
         raise HTTPException(401,"Invalid provider identity")
     user=db.scalar(select(User).where(User.auth_user_id==identity.get("id")))
-    if not user or not user.is_active or not identity.get("email_confirmed_at"):
-        raise HTTPException(401,"This account is not active in this workspace. Contact your administrator.")
+    if not user or not identity.get("email_confirmed_at"):
+        raise HTTPException(401,"This account does not have access to this workspace. Contact your administrator.")
+    if not user.is_active:
+        raise HTTPException(401,INACTIVE_ACCOUNT)
     return user
 
 @router.get("/config")
@@ -61,18 +115,21 @@ def register(user_in:UserRegister,db:SessionDep,request:Request):
     log_event(db,"User Created",user.id,"User",user.id,"Account registered")
     return user
 
-@router.post("/login")
-def login(db:SessionDep,request:Request,response:Response,form:OAuth2PasswordRequestForm=Depends()):
-    limit_auth(db,request,form.username)
+@router.post("/login",openapi_extra=LOGIN_REQUEST_BODY)
+def login(db:SessionDep,request:Request,response:Response,credentials:Annotated[UserLogin,Depends(login_credentials)]):
+    limit_auth(db,request,credentials.email)
     remember=request.query_params.get("remember")=="true"
     provider=None
     if settings.AUTH_PROVIDER=="supabase":
-        provider=auth_request("POST","/token?grant_type=password",{"email":form.username,"password":form.password})
+        provider=provider_login(credentials)
         user=linked_user(db,provider.get("user",{}))
     else:
-        user=get_user_by_email(db,form.username.lower())
-        if not user or not verify_password(form.password,user.password_hash) or not user.is_active:
+        user=get_user_by_email(db,credentials.email)
+        if not verify_password(credentials.password,user.password_hash if user else UNKNOWN_USER_HASH) or not user:
             raise HTTPException(401,"Incorrect email or password")
+        if not user.is_active:
+            # Only reached with the correct password, so this reveals nothing to strangers.
+            raise HTTPException(401,INACTIVE_ACCOUNT)
     previous=request.cookies.get(settings.SESSION_COOKIE_NAME)
     if previous:
         db.execute(delete(AuthSession).where(AuthSession.id==session_key(previous)))
@@ -81,7 +138,7 @@ def login(db:SessionDep,request:Request,response:Response,form:OAuth2PasswordReq
     result={"user":UserResponse.model_validate(user).model_dump(mode="json"),"token_type":"cookie",
             "expires_in":(settings.REMEMBER_DAYS*86400 if remember else settings.SESSION_HOURS*3600)}
     if settings.AUTH_PROVIDER=="legacy" and settings.ENVIRONMENT!="production":
-        result.update(access_token=create_access_token(user.id,expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)),token_type="bearer")
+        result.update(access_token=create_access_token(user.id,expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),claims={"role":user.role.name}),token_type="bearer")
     return result
 
 @router.get("/me",response_model=UserResponse)

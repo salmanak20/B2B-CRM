@@ -36,10 +36,35 @@ uvicorn app.main:app --reload
 
 ## Authentication Flow
 
-1. Register a new user at `POST /api/v1/auth/register` (defaults to `sales_rep` role).
-2. Obtain a JWT token at `POST /api/v1/auth/login`.
-3. Use the token in the `Authorization` header (`Bearer <token>`) to access protected endpoints.
-4. Access `GET /api/v1/auth/me` to view your user profile.
+Sign in at `POST /api/v1/auth/login` with JSON `{"email": "...", "password": "..."}`. The OAuth2 form fields `username` and `password` are also accepted. `GET /api/v1/auth/me` returns the signed-in user and role.
+
+| Mode | Password check | What the client receives |
+|---|---|---|
+| `AUTH_PROVIDER=supabase` (required in production) | Supabase Auth | HttpOnly session cookie. Supabase's JWTs stay encrypted on the server. |
+| `AUTH_PROVIDER=legacy` (local development only) | bcrypt hash in `users` | The same cookie, plus a JWT for `Authorization: Bearer <token>` |
+
+Public registration is off in production, and in development it only ever creates a `sales_rep`.
+
+### First administrator
+
+Run from `backend`. The command refuses to run when another administrator can already sign in. Later administrators are added from User Management.
+
+```powershell
+# See what exists. Changes nothing.
+python -m app.db.bootstrap_admin --email you@example.com --check
+
+# Local database with AUTH_PROVIDER=legacy. Prompts for a password.
+python -m app.db.bootstrap_admin --email you@example.com
+
+# Supabase. Needs SUPABASE_SERVICE_ROLE_KEY. Choose one:
+python -m app.db.bootstrap_admin --email you@example.com --create                # prompts for a password, sends no email
+python -m app.db.bootstrap_admin --email you@example.com --auth-user-id USER_UID  # login already exists in Supabase
+python -m app.db.bootstrap_admin --email you@example.com --invite                # needs email delivery configured
+```
+
+For unattended use, set `ADMIN_EMAIL`, `ADMIN_PASSWORD` and optionally `ADMIN_NAME` in the shell. Do not put them in `.env`: the app rejects unknown settings there. `--repair` replaces the password or Supabase link of the existing administrator with the same email.
+
+The Administrator role is stored as `admin` and displayed as "Administrator".
 
 ## CRM Endpoints
 

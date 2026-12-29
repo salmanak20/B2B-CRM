@@ -50,6 +50,15 @@ def set_provider_tokens(session, data):
     session.refresh_token = encrypt(data["refresh_token"])
     session.access_expires_at = utcnow()+timedelta(seconds=data.get("expires_in",3600))
 
+def provider_session(*args, **kwargs):
+    """A provider that no longer accepts the stored tokens means the session ended."""
+    try:
+        return auth_request(*args, **kwargs)
+    except HTTPException as error:
+        if error.status_code == 401:
+            raise HTTPException(401, "Session expired. Please sign in again.")
+        raise
+
 def current_session(db, raw):
     if not raw:
         return None
@@ -60,10 +69,10 @@ def current_session(db, raw):
         if not session.access_token:
             raise HTTPException(401, "Please sign in again.")
         if aware(session.access_expires_at) <= utcnow()+timedelta(seconds=30):
-            data = auth_request("POST", "/token?grant_type=refresh_token", {"refresh_token":decrypt(session.refresh_token)})
+            data = provider_session("POST", "/token?grant_type=refresh_token", {"refresh_token":decrypt(session.refresh_token)})
             set_provider_tokens(session,data)
             db.commit()
-        identity = auth_request("GET", "/user", token=decrypt(session.access_token))
+        identity = provider_session("GET", "/user", token=decrypt(session.access_token))
         user = db.get(User,session.user_id)
         if not user or identity.get("id") != user.auth_user_id:
             raise HTTPException(401,"Invalid session")
