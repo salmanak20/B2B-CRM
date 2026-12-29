@@ -1,7 +1,7 @@
 # Playwright QA Report
 
 Date: 2026-09-30
-Project: stitch_crm_pro_enterprise_suite
+Project: frontend
 Application URL: http://127.0.0.1:5173
 API mode: Mocked Playwright routes for safe E2E execution; no production data was modified.
 
@@ -192,6 +192,6 @@ Test/environment problems:
 
 ## Report Location
 
-- HTML report: `stitch_crm_pro_enterprise_suite/playwright-report/index.html`
-- JSON report: `stitch_crm_pro_enterprise_suite/test-results/playwright-results.json`
-- Failure screenshots/traces: `stitch_crm_pro_enterprise_suite/test-results/`
+- HTML report: `frontend/playwright-report/index.html`
+- JSON report: `frontend/test-results/playwright-results.json`
+- Failure screenshots/traces: `frontend/test-results/`

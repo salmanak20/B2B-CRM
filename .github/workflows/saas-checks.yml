@@ -111,7 +111,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: stitch_crm_pro_enterprise_suite
+        working-directory: frontend
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -120,7 +120,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: stitch_crm_pro_enterprise_suite/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
       - run: npm run check
