@@ -239,10 +239,10 @@ python -m app.db.seed
 
 The frontend is a static Vite application. We have provided a `vercel.json` for security headers.
 
-1. In the `stitch_crm_pro_enterprise_suite` directory, configure the `.env` (this is used during build, so Vercel environment variables will be used):
+1. In the `frontend` directory, configure the `.env` (this is used during build, so Vercel environment variables will be used):
    - Set `VITE_API_BASE_URL=https://your-render-backend-url.onrender.com/api/v1`
 2. Connect your repository to Vercel.
-3. Import the `stitch_crm_pro_enterprise_suite` folder as the Root Directory.
+3. Import the `frontend` folder as the Root Directory.
 4. Vercel will automatically detect the `package.json` and use the Vite build commands.
 5. In the Vercel project settings, add the Environment Variable:
    - `VITE_API_BASE_URL=https://your-render-backend-url.onrender.com/api/v1`
