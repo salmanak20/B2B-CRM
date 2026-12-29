@@ -18,7 +18,9 @@ function password(){
   }catch(e){fail(e);button.disabled=false;}};
 }
 async function mfa(){
-  const state=await apiGet('/auth/platform/mfa');
+  let state;
+  try{state=await apiGet('/auth/platform/mfa');}
+  catch(e){throw e.status===404?new Error('Super Admin sign-in is not available on this server. Use Business workspace sign in instead.'):e;}
   if(state.ready){navigate('/platform-admin');return;}
   if(!state.factors.length){
     step.innerHTML='<h2>Set up your authenticator</h2><p>Use an authenticator app to protect every platform session. Starting setup replaces any unfinished setup key.</p><button id="enroll-mfa" class="primary">Set up authenticator</button>';

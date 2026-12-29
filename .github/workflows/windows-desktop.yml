@@ -44,6 +44,8 @@ jobs:
         run: |
           npm run desktop:build
           npm run check:desktop
+      - name: Test desktop sign-in against the production API shape
+        run: npx playwright test --config=playwright.desktop.config.js
       - name: Build NSIS installer
         run: npm run tauri -- build --bundles nsis
       - name: Prepare named installer artifact

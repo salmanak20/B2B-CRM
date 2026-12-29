@@ -10,7 +10,16 @@ export async function createWorkspace(){
     onSave:async values=>{await apiPost('/auth/onboarding',{name:values.name.trim(),request_key:key});sessionStorage.removeItem('workspace-request-key');navigate('/dashboard');}});
 }
 export async function enterWorkspace(){
-  const platform=await apiGet('/auth/platform-access');
+  let platform;
+  try{platform=await apiGet('/auth/platform-access');}
+  catch(error){
+    if(error.status!==404)throw error;
+    // The single-workspace API has no platform, invitation or organization routes.
+    // The session alone decides access there; a signed-out visitor still gets a 401.
+    await apiGet('/auth/me');
+    navigate('/dashboard');
+    return;
+  }
   if(platform?.platform_mfa_required&&!new URLSearchParams(location.search).has('workspace')){navigate('/platform-admin/login');return;}
   if(platform?.is_platform_admin&&!new URLSearchParams(location.search).has('workspace')){navigate('/platform-admin');return;}
   const invitations=await apiGet('/auth/invitations');
