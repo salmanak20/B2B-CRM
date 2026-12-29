@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 40
     defaults:
       run:
-        working-directory: stitch_crm_pro_enterprise_suite
+        working-directory: frontend
     env:
       VITE_API_BASE_URL: https://b2-b-crm.vercel.app/api/v1
       RUSTUP_TOOLCHAIN: 1.90.0
@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: stitch_crm_pro_enterprise_suite/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - name: Install locked frontend dependencies
         run: npm ci
       - name: Verify existing web build
