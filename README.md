@@ -49,7 +49,7 @@ All names, companies and figures below are made-up sample data.
 
 | Folder | What it holds |
 |---|---|
-| [`stitch_crm_pro_enterprise_suite`](stitch_crm_pro_enterprise_suite) | Web frontend (HTML and JavaScript modules, built with Vite) |
+| [`frontend`](frontend) | Web frontend (HTML and JavaScript modules, built with Vite) |
 | [`backend`](backend) | API (FastAPI, SQLAlchemy and Alembic, with PostgreSQL) |
 
 See the [backend guide](backend/README.md) for API setup and endpoints, and [production setup](PRODUCTION_SETUP.md) for deployment.
