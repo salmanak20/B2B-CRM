@@ -21,6 +21,7 @@
         "minWidth": 900,
         "minHeight": 640,
         "resizable": true,
+        "dragDropEnabled": false,
         "center": true,
         "useHttpsScheme": true,
         "devtools": false
