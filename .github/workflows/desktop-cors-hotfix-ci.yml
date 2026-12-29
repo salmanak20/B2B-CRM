@@ -68,6 +68,7 @@ jobs:
         with:
           ref: da81b943accf5e94e5b0073939a9e60cfe7a72bb
           path: desktop-source
+          # This pinned commit predates the rename to "frontend", so the old folder name is correct here.
           sparse-checkout: stitch_crm_pro_enterprise_suite
           persist-credentials: false
       - name: Set up Node.js
@@ -76,16 +77,16 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: |
-            stitch_crm_pro_enterprise_suite/package-lock.json
+            frontend/package-lock.json
             desktop-source/stitch_crm_pro_enterprise_suite/package-lock.json
       - name: Install production-baseline frontend dependencies
-        working-directory: stitch_crm_pro_enterprise_suite
+        working-directory: frontend
         run: npm ci
       - name: Build production-baseline frontend
-        working-directory: stitch_crm_pro_enterprise_suite
+        working-directory: frontend
         run: npm run build
       - name: Check production-baseline frontend
-        working-directory: stitch_crm_pro_enterprise_suite
+        working-directory: frontend
         run: npm run check
       - name: Install pinned desktop client dependencies
         working-directory: desktop-source/stitch_crm_pro_enterprise_suite
@@ -113,6 +114,7 @@ jobs:
         with:
           ref: da81b943accf5e94e5b0073939a9e60cfe7a72bb
           path: desktop-source
+          # This pinned commit predates the rename to "frontend", so the old folder name is correct here.
           sparse-checkout: stitch_crm_pro_enterprise_suite
           persist-credentials: false
       - name: Set up Node.js
