@@ -9,3 +9,5 @@
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 h1,.brand>span:last-child,.chart-row>span{min-width:0;overflow-wrap:anywhere}
+
+a.button{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:9px;background:#fff;color:#252845;padding:10px 15px;font-weight:600;font-size:13px;min-height:40px}a.button:hover{background:#f0efff;text-decoration:none}

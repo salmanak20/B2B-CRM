@@ -7,6 +7,8 @@ from app.core.config import settings
 engine_kwargs: dict = {
     "pool_pre_ping": True,
     "echo": settings.DEBUG,
+    # Never write password hashes, session tokens or customer values to SQL logs.
+    "hide_parameters": True,
 }
 
 if settings.DATABASE_URL.startswith("postgresql") and "localhost" not in settings.DATABASE_URL and "127.0.0.1" not in settings.DATABASE_URL:
