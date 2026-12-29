@@ -6,6 +6,8 @@ from app.crud import notification as crud_notification
 
 router = APIRouter()
 
+# The host strips trailing slashes, so the path must also work without one.
+@router.get("", response_model=List[NotificationResponse], include_in_schema=False)
 @router.get("/", response_model=List[NotificationResponse])
 def get_notifications(
     db: SessionDep,

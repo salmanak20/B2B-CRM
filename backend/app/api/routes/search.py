@@ -12,6 +12,8 @@ from app.api.ownership import READ_ALL_CRM_ROLES
 
 router = APIRouter()
 
+# The host strips trailing slashes, so the path must also work without one.
+@router.get("", response_model=dict, include_in_schema=False)
 @router.get("/", response_model=dict)
 def global_search(
     q: str,

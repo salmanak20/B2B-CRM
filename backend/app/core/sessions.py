@@ -59,18 +59,33 @@ def provider_session(*args, **kwargs):
             raise HTTPException(401, "Session expired. Please sign in again.")
         raise
 
+def load_session(db, raw, lock=False):
+    query = select(AuthSession).where(AuthSession.id==session_key(raw))
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    session = db.scalar(query)
+    if not session or aware(session.expires_at) <= utcnow():
+        raise HTTPException(401, "Session expired. Please sign in again.")
+    return session
+
+def needs_refresh(session):
+    return aware(session.access_expires_at) <= utcnow()+timedelta(seconds=30)
+
 def current_session(db, raw):
     if not raw:
         return None
-    session = db.scalar(select(AuthSession).where(AuthSession.id==session_key(raw)).with_for_update())
-    if not session or aware(session.expires_at) <= utcnow():
-        raise HTTPException(401, "Session expired. Please sign in again.")
+    # Read without a lock: a page sends many requests at once, and a row lock held
+    # for a whole request would make them wait for each other.
+    session = load_session(db, raw)
     if settings.AUTH_PROVIDER == "supabase":
         if not session.access_token:
             raise HTTPException(401, "Please sign in again.")
-        if aware(session.access_expires_at) <= utcnow()+timedelta(seconds=30):
-            data = provider_session("POST", "/token?grant_type=refresh_token", {"refresh_token":decrypt(session.refresh_token)})
-            set_provider_tokens(session,data)
+        if needs_refresh(session):
+            # Refresh tokens work once, so only one request may exchange them.
+            session = load_session(db, raw, lock=True)
+            if needs_refresh(session):
+                data = provider_session("POST", "/token?grant_type=refresh_token", {"refresh_token":decrypt(session.refresh_token)})
+                set_provider_tokens(session,data)
             db.commit()
         identity = provider_session("GET", "/user", token=decrypt(session.access_token))
         user = db.get(User,session.user_id)

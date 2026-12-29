@@ -6,6 +6,8 @@ from app.crud import audit_log as crud_audit_log
 
 router = APIRouter()
 
+# The host strips trailing slashes, so the path must also work without one.
+@router.get("", response_model=List[AuditLogResponse], dependencies=[Depends(require_permission("audit_logs.read"))], include_in_schema=False)
 @router.get("/", response_model=List[AuditLogResponse], dependencies=[Depends(require_permission("audit_logs.read"))])
 def get_audit_logs(
     db: SessionDep,
