@@ -23,6 +23,12 @@ async function productionApi(page,{role='sales_rep',signedIn=false,overrides={}}
     }
     if(key==='GET /auth/me')return state.signedIn?reply(200,user):reply(401,{detail:'Not authenticated'});
     if(key==='GET /workspace')return reply(200,{name:'Live Workspace',currency:'USD',timezone:'UTC'});
+    if(state.signedIn&&role==='admin'){
+      if(key==='GET /roles')return reply(200,[{id:1,name:'admin'},{id:3,name:'sales_rep'}]);
+      if(key==='GET /users')return reply(200,[user]);
+      if(key==='GET /audit-logs/')return reply(200,[]);
+      if(key==='POST /users'){state.invited=request.postDataJSON();return reply(200,{...user,id:2});}
+    }
     if(key==='GET /notifications/')return reply(200,[]);
     return reply(404,{detail:'Not Found'});
   });
@@ -76,4 +82,25 @@ test('Super Admin sign-in explains that the production API does not offer it',as
   await page.getByLabel('Password').fill('correct-password');
   await page.getByRole('button',{name:'Continue securely'}).click();
   await expect(page.locator('#admin-login-error')).toContainText('not available on this server');
+});
+
+test('User Management lists and invites people through the production API',async({page})=>{
+  const api=await productionApi(page,{role:'admin',signedIn:true});
+  await page.goto('/users.html');
+  await expect(page.getByRole('cell',{name:'person@example.com'})).toBeVisible();
+  await page.getByRole('button',{name:'Invite User'}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.getByLabel('Full Name').fill('New Person');
+  await dialog.getByLabel('Email').fill('new@example.com');
+  await dialog.getByRole('button',{name:'Send Invitation'}).click();
+  await expect.poll(()=>api.invited).toMatchObject({name:'New Person',email:'new@example.com',role_id:3});
+  expect(api.calls.filter(call=>call.includes('/team/'))).toEqual([]);
+});
+
+test('Subscription is hidden and explained when the production API has no plans',async({page})=>{
+  const api=await productionApi(page,{role:'admin',signedIn:true});
+  await page.goto('/subscription.html');
+  await expect(page.getByText('does not use subscription plans')).toBeVisible();
+  await expect(page.getByRole('link',{name:'Subscription'})).toHaveCount(0);
+  expect(api.calls.filter(call=>/subscription|organizations/.test(call))).toEqual([]);
 });

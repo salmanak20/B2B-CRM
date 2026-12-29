@@ -1,11 +1,13 @@
 import {initApp} from './app.js';
 import {apiGet,apiPost,apiPut,apiDelete} from './api.js';
-import {isAdmin,getRoleDisplayName} from './rbac.js';
+import {isAdmin,isSingleWorkspace,getRoleDisplayName} from './rbac.js';
+import {startWorkspaceUsers} from './workspace_users.js';
 import {esc,heading,button,field,modal,table,empty,showError,toast,badge,date} from './ui.js';
 async function start(){
   const user=await initApp('User Management');if(!user)return;
   const main=document.querySelector('main');
   if(!isAdmin()){showError(main,new Error('Owner or administrator access is required.'));return;}
+  if(isSingleWorkspace()){await startWorkspaceUsers(main);return;}
   async function load(){try{
     const [team,invitations,logs]=await Promise.all([apiGet('/team/members'),apiGet('/team/invitations'),apiGet('/audit-logs/',{limit:100})]);
     const roles=team.roles.map(role=>[role,getRoleDisplayName(role)]);

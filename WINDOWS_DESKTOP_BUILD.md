@@ -108,7 +108,7 @@ No approved code-signing certificate or signing key is configured. The workflow 
 
 - Rust, MSVC, and NSIS are unavailable in the current local machine environment; the Windows installer is generated in CI.
 - CI built the unsigned installer successfully, but installation, startup, resizing, WebView2 behavior, and uninstall have not yet been tested on Windows.
-- The deployed API is single-workspace. Desktop sign-in detects its missing `/auth/platform-access` route and opens the dashboard for the signed-in user. User Management, Subscription, Usage and Super Admin still need the multi-tenant API and do not work against it.
+- The deployed API is single-workspace. Desktop sign-in detects its missing `/auth/platform-access` route and opens the dashboard for the signed-in user. User Management uses its `/users` routes, and Subscription is hidden. Super Admin and separate business workspaces still need the multi-tenant API.
 - Production desktop authentication is blocked on approved CORS/cookie settings and a safe end-to-end verification.
 - There are no approved test credentials for live Super Admin or Business Owner workflows; production identity mapping and role assignment are not part of this work.
 - Browser E2E tests do not by themselves verify Tauri session persistence, downloads, external links, or installer behavior.
