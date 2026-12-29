@@ -11,6 +11,7 @@ connectionStatus.querySelector('[data-connection-retry]').addEventListener('clic
 function showConnection(message){connectionStatus.querySelector('[data-connection-message]').textContent=message;connectionStatus.classList.add('visible');}
 window.addEventListener('offline',()=>showConnection('Internet connection lost. Your latest changes were not confirmed.'));
 window.addEventListener('online',()=>showConnection('Connection restored. Retry to refresh CRM data.'));
+window.addEventListener('crm:connection-ok',()=>connectionStatus.classList.remove('visible'));
 window.addEventListener('crm:connection-error',()=>showConnection('Unable to reach the CRM service. Check your connection and retry.'));
 if(!navigator.onLine)showConnection('Internet connection lost. Your latest changes were not confirmed.');
 

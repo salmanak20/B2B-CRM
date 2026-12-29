@@ -9,6 +9,7 @@ export async function apiFetch(endpoint,{quiet=false,...options}={}){
   let response;
   try{response=await fetch(API_BASE_URL+endpoint,{...options,...(IS_DESKTOP&&!options.signal?{signal:AbortSignal.timeout(30000)}:{}),headers,credentials:'include'});}
   catch(error){if(IS_DESKTOP&&!quiet)window.dispatchEvent(new Event('crm:connection-error'));throw new ApiError(error?.name==='TimeoutError'?'The server did not respond in time. Check your connection and try again.':'Unable to reach the server. Check your connection and try again.',0,null);}
+  if(IS_DESKTOP)window.dispatchEvent(new Event('crm:connection-ok'));
   if(response.status===204)return null;
   const type=response.headers.get('content-type')||'';
   if(response.ok&&type.includes('text/csv'))return response.blob();
