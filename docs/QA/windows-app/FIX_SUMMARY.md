@@ -5,7 +5,7 @@ Base: `feature/windows-desktop-app` at 855adcc. Salman approved the push on 29 D
 ## Commits
 Branch: `claude/project-thread-nq6v1p`, pull request into `feature/windows-desktop-app`. That does not touch `main` or the live site. Merging it builds a new installer.
 
-| Commit | Files (in `stitch_crm_pro_enterprise_suite`) |
+| Commit | Files (in `frontend`) |
 |---|---|
 | 1. Fix ten Windows app defects | `js/dashboard.js`, `entities.js`, `desktop_navigation.js`, `api.js`, `calendar.js`, `pipeline.js`, `workspace_users.js`, `ui.js`; `css/app.css`, `desktop.css`; `src-tauri/tauri.conf.json` |
 | 2. Add tests and fix an unreliable one | `tests/desktop/app-screens.spec.js` (new), `tests/fixtures/production-api.js` (moved out of the sign-in test), `tests/desktop/production-sign-in.spec.js`, `tests/deals/deals.spec.js` |
